@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from optuna.pruners import BasePruner, HyperbandPruner
 
-from ..pruning_method import PruningMethod, pruning_method_registry
+from ..method import PruningMethod, pruning_method_registry
 
 
 @pruning_method_registry.register("hyperband")

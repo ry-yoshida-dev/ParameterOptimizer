@@ -19,3 +19,4 @@ public is imported from `parameter_optimizer` itself.
 | [objective/](objective/README.md) | The function being optimized |
 | [parameter/](parameter/README.md) | Definition of one parameter |
 | [search/](search/README.md) | What is explored and which methods explore it |
+| [pruning/](pruning/README.md) | Rules stopping unpromising trials early |

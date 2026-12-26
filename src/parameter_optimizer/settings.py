@@ -8,7 +8,8 @@ from omegaconf import DictConfig, OmegaConf
 from optuna.storages import BaseStorage
 
 from .objective import Direction
-from .search import NoPruning, PruningMethod, SearchMethod, pruning_method_registry, search_method_registry
+from .pruning import NoPruning, PruningMethod, pruning_method_registry
+from .search import SearchMethod, search_method_registry
 
 
 @dataclass(frozen=True, kw_only=True)

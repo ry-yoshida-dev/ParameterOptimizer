@@ -4,7 +4,7 @@ from optuna import Study
 from optuna.samplers import GridSampler
 from optuna.trial import FrozenTrial, TrialState
 
-from ..parameter import ParameterValue
+from ....parameter import ParameterValue
 
 
 class ResumableGridSampler(GridSampler):

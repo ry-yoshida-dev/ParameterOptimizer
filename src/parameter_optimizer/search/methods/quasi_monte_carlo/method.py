@@ -3,8 +3,9 @@ from typing import ClassVar
 
 from optuna.samplers import BaseSampler, QMCSampler
 
-from ..method import SearchMethod, search_method_registry
-from ..space import SearchSpace
+from ...method import SearchMethod, search_method_registry
+from ...space import SearchSpace
+from .sequence import QuasiMonteCarloSequence
 
 
 @search_method_registry.register("quasi_monte_carlo")
@@ -15,8 +16,8 @@ class QuasiMonteCarloSearch(SearchMethod):
 
     Attributes
     ----------
-    sequence : str
-        Sequence that Optuna accepts as ``qmc_type``, such as ``sobol`` or ``halton``.
+    sequence : QuasiMonteCarloSequence
+        Low-discrepancy sequence.
     is_scrambled : bool
         Whether the sequence is scrambled.
     """
@@ -24,7 +25,7 @@ class QuasiMonteCarloSearch(SearchMethod):
     required_modules: ClassVar[tuple[str, ...]] = ("scipy",)
     extra: ClassVar[str | None] = "quasi-monte-carlo"
 
-    sequence: str = "sobol"
+    sequence: QuasiMonteCarloSequence = QuasiMonteCarloSequence.SOBOL
     is_scrambled: bool = False
 
     def build_sampler(self, search_space: SearchSpace, seed: int | None) -> BaseSampler:
@@ -43,4 +44,4 @@ class QuasiMonteCarloSearch(SearchMethod):
         BaseSampler
             New sampler.
         """
-        return QMCSampler(qmc_type=self.sequence, scramble=self.is_scrambled, seed=seed)
+        return QMCSampler(qmc_type=self.sequence.value, scramble=self.is_scrambled, seed=seed)

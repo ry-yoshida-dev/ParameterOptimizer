@@ -5,11 +5,10 @@ from .methods import (
     GeneticSearch,
     GridSearch,
     QuasiMonteCarloSearch,
+    QuasiMonteCarloSequence,
     RandomSearch,
     TpeSearch,
 )
-from .pruning_method import PruningMethod, pruning_method_registry
-from .pruning_methods import HyperbandPruning, MedianPruning, NoPruning, SuccessiveHalvingPruning
 from .space import SearchSpace
 
 __all__ = [
@@ -17,16 +16,11 @@ __all__ = [
     "GaussianProcessSearch",
     "GeneticSearch",
     "GridSearch",
-    "HyperbandPruning",
-    "MedianPruning",
-    "NoPruning",
-    "PruningMethod",
     "QuasiMonteCarloSearch",
+    "QuasiMonteCarloSequence",
     "RandomSearch",
     "SearchMethod",
     "SearchSpace",
-    "SuccessiveHalvingPruning",
     "TpeSearch",
-    "pruning_method_registry",
     "search_method_registry",
 ]

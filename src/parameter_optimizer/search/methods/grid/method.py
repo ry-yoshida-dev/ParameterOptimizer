@@ -3,9 +3,9 @@ from typing import ClassVar
 
 from optuna import Study
 
-from ..method import SearchMethod, search_method_registry
-from ..resumable_grid_sampler import ResumableGridSampler
-from ..space import SearchSpace
+from ...method import SearchMethod, search_method_registry
+from ...space import SearchSpace
+from .resumable_sampler import ResumableGridSampler
 
 _SHUFFLE_SEED: int = 0
 

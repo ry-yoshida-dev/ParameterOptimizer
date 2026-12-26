@@ -8,9 +8,9 @@ Concrete search methods, implementing `SearchMethod` and registered under the na
 
 | Component | Responsibility |
 | --------- | -------------- |
-| [grid.py](grid.py) | `GridSearch`: every combination, retrying failed points on resume |
+| [grid/](grid/README.md) | `GridSearch`: every combination, retrying failed points on resume |
 | [random.py](random.py) | `RandomSearch`: independent random combinations |
-| [quasi_monte_carlo.py](quasi_monte_carlo.py) | `QuasiMonteCarloSearch`: low-discrepancy sequence |
+| [quasi_monte_carlo/](quasi_monte_carlo/README.md) | `QuasiMonteCarloSearch`: low-discrepancy sequence |
 | [tpe.py](tpe.py) | `TpeSearch`: Bayesian optimization with a Tree-structured Parzen Estimator |
 | [gaussian_process.py](gaussian_process.py) | `GaussianProcessSearch`: Bayesian optimization with a Gaussian process |
 | [cma_es.py](cma_es.py) | `CmaEsSearch`: evolution strategy |

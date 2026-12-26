@@ -3,7 +3,7 @@ from typing import ClassVar
 
 from optuna.pruners import BasePruner, NopPruner
 
-from ..pruning_method import PruningMethod, pruning_method_registry
+from ..method import PruningMethod, pruning_method_registry
 
 
 @pruning_method_registry.register("none")

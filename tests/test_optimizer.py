@@ -28,6 +28,7 @@ from parameter_optimizer import (
     ParameterOptimizer,
     PruningMethod,
     QuasiMonteCarloSearch,
+    QuasiMonteCarloSequence,
     RandomSearch,
     SearchMethod,
     SuccessiveHalvingPruning,
@@ -1124,7 +1125,7 @@ def test_options_of_a_pruning_method_build(pruning_method: PruningMethod) -> Non
 @pytest.mark.parametrize(
     "search_method, required_module",
     [
-        (QuasiMonteCarloSearch(sequence="halton", is_scrambled=True), "scipy"),
+        (QuasiMonteCarloSearch(sequence=QuasiMonteCarloSequence.HALTON, is_scrambled=True), "scipy"),
         (TpeSearch(startup_trial_count=2, candidate_count=4, is_multivariate=True, is_grouped=True), None),
         (GaussianProcessSearch(startup_trial_count=2, is_deterministic_objective=True), "torch"),
         (CmaEsSearch(population_size=4, is_separable=True), "cmaes"),
