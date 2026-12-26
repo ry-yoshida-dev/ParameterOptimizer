@@ -7,8 +7,11 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-10-31T12:57:49.542069Z"
+exclude-newer = "2026-12-19T12:12:07.200222Z"
 exclude-newer-span = "P7D"
+
+[options.exclude-newer-package]
+dataclass-initializer = false
 
 [[package]]
 name = "alembic"
@@ -214,10 +217,14 @@ nvtx = [
 
 [[package]]
 name = "dataclass-initializer"
-version = "0.1.0"
-source = { git = "https://github.com/ry-yoshida-dev/DataclassInitializer.git?rev=60ed88a29184474aed069ab9253070923b5dcff0#60ed88a29184474aed069ab9253070923b5dcff0" }
+version = "0.2.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "omegaconf" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/DataclassInitializer/releases/download/v0.2.0/dataclass_initializer-0.2.0.tar.gz", hash = "sha256:e471548483a072163c7c70720b8d772d0e9f2d0b645a64b6333183fc1ac8ccb8" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/DataclassInitializer/releases/download/v0.2.0/dataclass_initializer-0.2.0-py3-none-any.whl", hash = "sha256:d241c87261b79e8d8381783d80c3af28aee506b7b3444673f8908ec7ce5fa90e" },
 ]
 
 [[package]]
@@ -878,7 +885,7 @@ quasi-monte-carlo = [
 requires-dist = [
     { name = "basedpyright", marker = "extra == 'dev'" },
     { name = "cmaes", marker = "extra == 'cma-es'" },
-    { name = "dataclass-initializer", git = "https://github.com/ry-yoshida-dev/DataclassInitializer.git?rev=60ed88a29184474aed069ab9253070923b5dcff0" },
+    { name = "dataclass-initializer", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "mypy", marker = "extra == 'dev'" },
     { name = "omegaconf", specifier = ">=2.3" },
     { name = "optuna", specifier = ">=5.0" },

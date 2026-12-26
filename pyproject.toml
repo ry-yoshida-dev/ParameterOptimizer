@@ -20,7 +20,7 @@ classifiers = [
 dependencies = [
     "omegaconf>=2.3",
     "optuna>=5.0",
-    "dataclass-initializer @ git+https://github.com/ry-yoshida-dev/DataclassInitializer.git@60ed88a29184474aed069ab9253070923b5dcff0",
+    "dataclass-initializer>=0.2.0",
 ]
 
 [project.urls]
@@ -64,3 +64,12 @@ select = ["E", "F", "I"]
 
 [tool.uv]
 exclude-newer = "7 days"
+exclude-newer-package = {dataclass-initializer = false}
+
+[[tool.uv.index]]
+name = "ry-yoshida-dev"
+url = "https://ry-yoshida-dev.github.io/python-index/simple/"
+explicit = true
+
+[tool.uv.sources]
+dataclass-initializer = {index = "ry-yoshida-dev"}
