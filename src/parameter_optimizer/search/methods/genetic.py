@@ -1,3 +1,5 @@
+"""GeneticSearch: genetic algorithm (NSGA-II) that also handles ``categorical`` parameters; needs many trials."""
+
 from dataclasses import dataclass
 
 from optuna.samplers import BaseSampler, NSGAIISampler
@@ -38,6 +40,7 @@ class GeneticSearch(SearchMethod):
     swapping_probability: float = 0.5
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         ParameterValidator.require_integers(population_size=self.population_size)
         probabilities: dict[str, float] = {
             "crossover_probability": self.crossover_probability,

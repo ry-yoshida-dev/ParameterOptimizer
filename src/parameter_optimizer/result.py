@@ -1,3 +1,5 @@
+"""OptimizationResult: outcome of an optimization."""
+
 from dataclasses import dataclass
 
 from optuna import Study

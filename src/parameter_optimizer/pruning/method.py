@@ -1,3 +1,5 @@
+"""PruningMethod: rule stopping unpromising trials early from the values reported by the objective."""
+
 from abc import ABC, abstractmethod
 from typing import ClassVar
 

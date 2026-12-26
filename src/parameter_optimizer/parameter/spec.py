@@ -1,3 +1,5 @@
+"""ParameterSpec: search definition of one parameter."""
+
 from abc import ABC, abstractmethod
 from typing import ClassVar
 

@@ -310,7 +310,7 @@ def test_storage_resumes_existing_study(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("search_method", [RandomSearch(), TpeSearch(), QuasiMonteCarloSearch()])
 def test_resuming_with_a_seed_tries_new_values(search_method: SearchMethod, tmp_path: Path) -> None:
-    if search_method is QuasiMonteCarloSearch():
+    if isinstance(search_method, QuasiMonteCarloSearch):
         pytest.importorskip("scipy")
     settings: OptimizerSettings = OptimizerSettings(
         objectives=_MINIMIZE,

@@ -1,3 +1,5 @@
+"""What is explored and which methods explore it."""
+
 from .method import SearchMethod, search_method_registry
 from .method_config import SearchMethodConfig
 from .methods import (

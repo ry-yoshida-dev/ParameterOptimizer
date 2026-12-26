@@ -1,3 +1,5 @@
+"""ParameterOptimizer: tunes anything built from a configuration through a search space."""
+
 import hashlib
 import warnings
 from collections.abc import Callable, Iterable, Mapping, Sequence

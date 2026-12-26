@@ -1,3 +1,5 @@
+"""NoPruning: every trial runs to completion."""
+
 from dataclasses import dataclass
 from typing import ClassVar
 

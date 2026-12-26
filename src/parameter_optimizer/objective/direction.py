@@ -1,3 +1,5 @@
+"""Direction: whether the objective value should become smaller or larger."""
+
 from enum import Enum
 
 from optuna.study import StudyDirection

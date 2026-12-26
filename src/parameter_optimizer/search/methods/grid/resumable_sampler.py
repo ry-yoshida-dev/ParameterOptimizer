@@ -1,3 +1,5 @@
+"""ResumableGridSampler: grid sampler that retries, on resume, the points whose trials failed."""
+
 from collections.abc import Mapping, Sequence
 
 from optuna import Study

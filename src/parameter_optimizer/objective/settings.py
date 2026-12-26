@@ -1,3 +1,5 @@
+"""ObjectiveSettings: how one named objective value is optimized."""
+
 from dataclasses import dataclass
 
 from parameter_validator import ParameterValidator
@@ -24,4 +26,5 @@ class ObjectiveSettings:
     direction: Direction
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         ParameterValidator.require_instances(Direction, direction=self.direction)

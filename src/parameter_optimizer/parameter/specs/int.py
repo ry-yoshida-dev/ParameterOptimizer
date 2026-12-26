@@ -1,3 +1,5 @@
+"""IntSpec: parameter taking an integer within a range."""
+
 from dataclasses import dataclass
 
 from optuna import Trial
@@ -40,6 +42,7 @@ class IntSpec(ParameterSpec):
     step: int | None = None
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         ParameterValidator.require_integers(low=self.low, high=self.high, step=self.step)
         ParameterValidator.require_booleans(is_log=self.is_log)
         if self.low >= self.high:

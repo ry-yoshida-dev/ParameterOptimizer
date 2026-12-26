@@ -1,3 +1,5 @@
+"""SuccessiveHalvingPruning: repeatedly keep only the better part of the trials and give them more steps."""
+
 from dataclasses import dataclass
 
 from optuna.pruners import BasePruner, SuccessiveHalvingPruner
@@ -34,6 +36,7 @@ class SuccessiveHalvingPruning(PruningMethod):
     min_early_stopping_rate: int = 0
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         ParameterValidator.require_integers(
             min_resource=self.min_resource,
             reduction_factor=self.reduction_factor,

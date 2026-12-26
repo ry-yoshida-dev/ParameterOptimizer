@@ -1,3 +1,5 @@
+"""MedianPruning: stop a trial that falls behind the median of earlier trials at the same step."""
+
 from dataclasses import dataclass
 
 from optuna.pruners import BasePruner, MedianPruner
@@ -34,6 +36,7 @@ class MedianPruning(PruningMethod):
     step_interval: int = 1
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         ParameterValidator.require_integers(
             startup_trial_count=self.startup_trial_count,
             warmup_step_count=self.warmup_step_count,

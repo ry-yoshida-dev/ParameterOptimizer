@@ -1,3 +1,5 @@
+"""QuasiMonteCarloSearch: cover the space evenly with a low-discrepancy sequence."""
+
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -35,6 +37,7 @@ class QuasiMonteCarloSearch(SearchMethod):
     is_scrambled: bool = False
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         ParameterValidator.require_instances(QuasiMonteCarloSequence, sequence=self.sequence)
         ParameterValidator.require_booleans(is_scrambled=self.is_scrambled)
 

@@ -1,3 +1,5 @@
+"""QuadraticConfig: parameters of a function to minimize."""
+
 from dataclasses import dataclass
 from pathlib import Path
 

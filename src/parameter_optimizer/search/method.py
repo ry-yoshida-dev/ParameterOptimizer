@@ -1,3 +1,5 @@
+"""SearchMethod: algorithm deciding which parameter combinations are tried."""
+
 from abc import ABC, abstractmethod
 from importlib.util import find_spec
 from typing import ClassVar

@@ -1,3 +1,5 @@
+"""RandomSearch: choose each combination independently at random; a useful baseline."""
+
 from dataclasses import dataclass
 
 from optuna.samplers import BaseSampler, RandomSampler

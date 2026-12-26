@@ -1,3 +1,5 @@
+"""CmaEsSearch: evolution strategy for many trials; rejects non-numeric parameters and several objectives."""
+
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -40,6 +42,7 @@ class CmaEsSearch(SearchMethod):
     is_separable: bool = False
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         ParameterValidator.require_integers(
             startup_trial_count=self.startup_trial_count,
             population_size=self.population_size,

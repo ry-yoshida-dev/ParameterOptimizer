@@ -1,3 +1,5 @@
+"""MethodConfig: an implementation registered in a ``Registry`` and its parameters, as written in a config section."""
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, fields, is_dataclass
 from typing import Self, override
@@ -35,12 +37,14 @@ class MethodConfig[ImplementationT](ABC):
     parameters: dict[str, object | None] = field(default_factory=dict[str, object | None])
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         ParameterValidator.require_instances(str, method=self.method)
         ParameterValidator.require_instances(dict, parameters=self.parameters)
         self.build()
 
     @override
     def __eq__(self, other: object) -> bool:
+        """Compare by the implementations the configs build."""
         if type(other) is not type(self):
             return NotImplemented
         return self.build() == other.build()

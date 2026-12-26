@@ -1,3 +1,5 @@
+"""FloatSpec: parameter taking a float within a range."""
+
 from dataclasses import dataclass
 from typing import cast
 
@@ -42,6 +44,7 @@ class FloatSpec(ParameterSpec):
     step: float | None = None
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         # An int bound would be probed as an int, which a strictly built float field rejects.
         for bound in (cast(object, self.low), cast(object, self.high)):
             if not isinstance(bound, float):

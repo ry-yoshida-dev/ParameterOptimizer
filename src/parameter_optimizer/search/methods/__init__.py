@@ -1,3 +1,5 @@
+"""Concrete search methods, implementing `SearchMethod` and registered under the name written in a configuration."""
+
 from .cma_es import CmaEsSearch
 from .gaussian_process import GaussianProcessSearch
 from .genetic import GeneticSearch

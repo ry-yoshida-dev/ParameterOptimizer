@@ -1,3 +1,5 @@
+"""CategoricalSpec: parameter taking one of the listed candidates."""
+
 from dataclasses import dataclass
 from typing import ClassVar, cast
 
@@ -32,6 +34,7 @@ class CategoricalSpec(ParameterSpec):
     candidates: list[ParameterValue]
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         raw_candidates: object = cast(object, self.candidates)
         if not isinstance(raw_candidates, list):
             raise TypeError(f"candidates must be a list. got {type(raw_candidates).__name__}")

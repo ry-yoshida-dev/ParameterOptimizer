@@ -1,3 +1,5 @@
+"""QuasiMonteCarloSequence: low-discrepancy sequence of a quasi-Monte Carlo search."""
+
 from enum import Enum
 
 

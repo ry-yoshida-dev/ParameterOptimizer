@@ -1,3 +1,5 @@
+"""TrialOutcome: one of the best trials of an optimization."""
+
 from dataclasses import dataclass
 
 from omegaconf import DictConfig

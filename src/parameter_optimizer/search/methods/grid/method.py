@@ -1,3 +1,5 @@
+"""GridSearch: every combination of enumerable parameters, retrying failed points on resume."""
+
 from dataclasses import dataclass
 from typing import ClassVar
 

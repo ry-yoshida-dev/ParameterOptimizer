@@ -1,3 +1,5 @@
+"""PruningMethodConfig: a pruning method and its parameters, as written in a config section."""
+
 from dataclasses import dataclass
 from typing import override
 

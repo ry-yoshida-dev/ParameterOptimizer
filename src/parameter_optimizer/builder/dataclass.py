@@ -1,3 +1,5 @@
+"""DataclassBuilder: builds a dataclass the same strict way a normal configuration is built."""
+
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig
 

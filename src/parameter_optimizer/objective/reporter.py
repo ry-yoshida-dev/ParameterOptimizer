@@ -1,3 +1,5 @@
+"""TrialReporter: lets an objective report intermediate values so that the pruner can stop the trial early."""
+
 from optuna import Trial, TrialPruned
 from parameter_validator import ParameterValidator
 

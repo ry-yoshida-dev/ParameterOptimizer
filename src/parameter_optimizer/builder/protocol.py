@@ -1,3 +1,5 @@
+"""ConfigBuilder: turns a plain configuration into the object an objective receives."""
+
 from typing import Protocol
 
 from omegaconf import DictConfig

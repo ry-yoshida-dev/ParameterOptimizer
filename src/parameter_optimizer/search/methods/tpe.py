@@ -1,3 +1,5 @@
+"""TpeSearch: Bayesian optimization with a Tree-structured Parzen Estimator; a robust default for mixed parameters."""
+
 from dataclasses import dataclass
 
 from optuna.samplers import BaseSampler, TPESampler
@@ -42,6 +44,7 @@ class TpeSearch(SearchMethod):
     is_constant_liar: bool = True
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         ParameterValidator.require_integers(
             startup_trial_count=self.startup_trial_count,
             candidate_count=self.candidate_count,

@@ -1,3 +1,5 @@
+"""HyperbandPruning: run successive halving with several budgets, so that the rate of elimination need not be chosen."""
+
 from dataclasses import dataclass
 
 from optuna.pruners import BasePruner, HyperbandPruner
@@ -34,6 +36,7 @@ class HyperbandPruning(PruningMethod):
     reduction_factor: int = 3
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         ParameterValidator.require_integers(
             min_resource=self.min_resource,
             max_resource=self.max_resource,

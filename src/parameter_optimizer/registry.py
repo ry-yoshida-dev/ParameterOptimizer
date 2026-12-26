@@ -1,3 +1,5 @@
+"""Registry: named dataclass implementations of an interface, so that a configuration can select any of them."""
+
 from collections.abc import Callable, Mapping
 from dataclasses import is_dataclass
 from typing import cast

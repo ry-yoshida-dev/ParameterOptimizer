@@ -1,3 +1,5 @@
+"""OptimizerSettings: how an optimization runs, independent of what is being tuned."""
+
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
@@ -71,6 +73,7 @@ class OptimizerSettings:
     is_probing_enabled: bool = True
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         ParameterValidator.require_instances(dict, objectives=self.objectives)
         ParameterValidator.require_instances(SearchMethodConfig, search_method=self.search_method)
         ParameterValidator.require_instances(PruningMethodConfig, pruning_method=self.pruning_method)

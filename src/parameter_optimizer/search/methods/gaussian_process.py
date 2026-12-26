@@ -1,3 +1,5 @@
+"""GaussianProcessSearch: Bayesian optimization with a Gaussian process; suits few trials of an expensive objective."""
+
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -36,6 +38,7 @@ class GaussianProcessSearch(SearchMethod):
     is_deterministic_objective: bool = False
 
     def __post_init__(self) -> None:
+        """Validate the fields."""
         ParameterValidator.require_integers(startup_trial_count=self.startup_trial_count)
         ParameterValidator.require_booleans(is_deterministic_objective=self.is_deterministic_objective)
         if self.startup_trial_count < 0:

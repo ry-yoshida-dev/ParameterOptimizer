@@ -1,3 +1,5 @@
+"""Objective: evaluates one configuration; expensive resources should be cached by the implementation between calls."""
+
 from collections.abc import Mapping
 from typing import Protocol
 

@@ -1,3 +1,5 @@
+"""SearchSpace: parameters to explore, keyed by their dotted path in the configuration."""
+
 import copy
 from collections.abc import Iterator, Mapping
 from itertools import islice, product

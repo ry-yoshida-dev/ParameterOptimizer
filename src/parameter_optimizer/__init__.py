@@ -1,3 +1,5 @@
+"""Tune anything built from a DictConfig by overlaying a search space on its base configuration."""
+
 from .builder import ConfigBuilder, DataclassBuilder
 from .method_config import MethodConfig
 from .objective import Direction, Objective, ObjectiveSettings, TrialReporter
