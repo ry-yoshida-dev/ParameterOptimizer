@@ -69,7 +69,6 @@ exclude-newer-package = {dataclass-initializer = false}
 [[tool.uv.index]]
 name = "ry-yoshida-dev"
 url = "https://ry-yoshida-dev.github.io/python-index/simple/"
-explicit = true
 
 [tool.uv.sources]
 dataclass-initializer = {index = "ry-yoshida-dev"}
