@@ -1,0 +1,7 @@
+method: tpe
+parameters:
+  startup_trial_count: 10
+  candidate_count: 24
+  is_multivariate: null
+  is_grouped: false
+  is_constant_liar: true

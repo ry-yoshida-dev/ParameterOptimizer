@@ -223,7 +223,9 @@ class SearchSpace:
 
     @staticmethod
     def _build_spec(definition: dict[str, object], path: str) -> ParameterSpec:
+        fields: dict[str, object] = dict(definition)
+        name: str = cast(str, fields.pop(parameter_spec_registry.key))
         try:
-            return parameter_spec_registry.build(definition)
+            return parameter_spec_registry.build(name, fields)
         except (TypeError, ValueError) as error:
             raise ValueError(f"{path}: {error}") from error

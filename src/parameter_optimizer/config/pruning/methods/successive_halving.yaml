@@ -1,0 +1,5 @@
+method: successive_halving
+parameters:
+  min_resource: null
+  reduction_factor: 4
+  min_early_stopping_rate: 0

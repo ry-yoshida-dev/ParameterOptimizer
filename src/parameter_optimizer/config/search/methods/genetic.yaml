@@ -1,0 +1,6 @@
+method: genetic
+parameters:
+  population_size: 50
+  mutation_probability: null
+  crossover_probability: 0.9
+  swapping_probability: 0.5

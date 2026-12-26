@@ -1,3 +1,5 @@
+from typing import cast
+
 import pytest
 from dataclass_initializer import DataclassInitializer
 
@@ -78,7 +80,8 @@ def test_int_rejects_invalid_range(low: int, high: int, is_log: bool, error_type
     ],
 )
 def test_registry_builds_spec(definition: dict[str, object], spec: ParameterSpec) -> None:
-    assert parameter_spec_registry.build(definition) == spec
+    fields: dict[str, object] = dict(definition)
+    assert parameter_spec_registry.build(cast(str, fields.pop("distribution")), fields) == spec
 
 
 @pytest.mark.parametrize(
@@ -91,8 +94,9 @@ def test_registry_builds_spec(definition: dict[str, object], spec: ParameterSpec
     ],
 )
 def test_registry_rejects_fields_of_another_kind(definition: dict[str, object]) -> None:
+    fields: dict[str, object] = dict(definition)
     with pytest.raises(ValueError):
-        parameter_spec_registry.build(definition)
+        parameter_spec_registry.build(cast(str, fields.pop("distribution")), fields)
 
 
 @pytest.mark.parametrize(

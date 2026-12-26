@@ -1,0 +1,5 @@
+method: median
+parameters:
+  startup_trial_count: 5
+  warmup_step_count: 0
+  step_interval: 1

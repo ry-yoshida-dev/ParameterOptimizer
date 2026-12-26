@@ -1,0 +1,4 @@
+method: quasi_monte_carlo
+parameters:
+  sequence: sobol
+  is_scrambled: false

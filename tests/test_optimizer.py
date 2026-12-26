@@ -7,7 +7,7 @@ from omegaconf import DictConfig, OmegaConf
 from optuna import Study, TrialPruned
 from optuna.distributions import BaseDistribution, FloatDistribution, IntDistribution
 from optuna.pruners import BasePruner, HyperbandPruner, MedianPruner, NopPruner, SuccessiveHalvingPruner
-from optuna.storages import InMemoryStorage
+from optuna.storages import BaseStorage, InMemoryStorage
 from optuna.trial import FrozenTrial, TrialState
 from sample.mode import SampleMode
 from sample.model_config import SampleModelConfig
@@ -23,14 +23,17 @@ from parameter_optimizer import (
     HyperbandPruning,
     MedianPruning,
     NoPruning,
+    ObjectiveSettings,
     OptimizationResult,
     OptimizerSettings,
     ParameterOptimizer,
     PruningMethod,
+    PruningMethodConfig,
     QuasiMonteCarloSearch,
     QuasiMonteCarloSequence,
     RandomSearch,
     SearchMethod,
+    SearchMethodConfig,
     SuccessiveHalvingPruning,
     TpeSearch,
     TrialReporter,
@@ -47,22 +50,32 @@ def _base_config() -> DictConfig:
     return _config({"name": "base", "solver": {"learning_rate": 0.5, "momentum": 0.9}})
 
 
+_MINIMIZE: dict[str, ObjectiveSettings] = {"value": ObjectiveSettings(direction=Direction.MINIMIZE)}
+_MAXIMIZE: dict[str, ObjectiveSettings] = {"value": ObjectiveSettings(direction=Direction.MAXIMIZE)}
+_TWO_OBJECTIVES: dict[str, ObjectiveSettings] = {
+    "first": ObjectiveSettings(direction=Direction.MINIMIZE),
+    "second": ObjectiveSettings(direction=Direction.MINIMIZE),
+}
+
+
 def _optimizer(
     search_space: dict[str, object],
     settings: OptimizerSettings,
+    storage: BaseStorage | None = None,
 ) -> ParameterOptimizer[SampleModelConfig]:
     return ParameterOptimizer(
         config_builder=DataclassBuilder(SampleModelConfig),
         base_config=_base_config(),
         search_space=_config(search_space),
         settings=settings,
+        storage=storage,
     )
 
 
 def _sampled_settings(n_trials: int = 1, seed: int | None = None) -> OptimizerSettings:
     return OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=TpeSearch(),
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(TpeSearch()),
         n_trials=n_trials,
         seed=seed,
     )
@@ -87,7 +100,7 @@ def test_grid_tries_every_combination_and_stops_by_itself() -> None:
                 "momentum": {"distribution": "categorical", "candidates": [None, 0.9]},
             },
         },
-        OptimizerSettings(directions=[Direction.MINIMIZE], search_method=GridSearch(), seed=0),
+        OptimizerSettings(objectives=_MINIMIZE, search_method=SearchMethodConfig.from_method(GridSearch()), seed=0),
     ).optimize(objective)
 
     assert len(seen) == 12
@@ -100,7 +113,7 @@ def test_grid_rejects_numeric_parameter_at_construction() -> None:
     with pytest.raises(ValueError, match="grid requires categorical"):
         _optimizer(
             {"depth": {"distribution": "int", "low": 1, "high": 3}},
-            OptimizerSettings(directions=[Direction.MINIMIZE], search_method=GridSearch()),
+            OptimizerSettings(objectives=_MINIMIZE, search_method=SearchMethodConfig.from_method(GridSearch())),
         )
 
 
@@ -121,7 +134,7 @@ def test_maximize_prefers_larger_value() -> None:
 
     result: OptimizationResult[SampleModelConfig] = _optimizer(
         {"depth": {"distribution": "categorical", "candidates": [1, 2, 3]}},
-        OptimizerSettings(directions=[Direction.MAXIMIZE], search_method=GridSearch()),
+        OptimizerSettings(objectives=_MAXIMIZE, search_method=SearchMethodConfig.from_method(GridSearch())),
     ).optimize(objective)
     assert result.best.config.depth == 3
 
@@ -208,7 +221,7 @@ def test_caught_exception_fails_only_the_trial() -> None:
 
     result: OptimizationResult[SampleModelConfig] = _optimizer(
         {"depth": {"distribution": "categorical", "candidates": [1, 2]}},
-        OptimizerSettings(directions=[Direction.MINIMIZE], search_method=GridSearch()),
+        OptimizerSettings(objectives=_MINIMIZE, search_method=SearchMethodConfig.from_method(GridSearch())),
     ).optimize(objective, caught_exceptions=(ArithmeticError,))
 
     assert [trial.state for trial in result.study.trials].count(TrialState.FAIL) == 1
@@ -240,9 +253,9 @@ def test_reporter_lets_pruning_method_stop_bad_trials(pruning_method: PruningMet
     result: OptimizationResult[SampleModelConfig] = _optimizer(
         {"depth": {"distribution": "int", "low": 1, "high": 100}},
         OptimizerSettings(
-            directions=[Direction.MINIMIZE],
-            search_method=TpeSearch(),
-            pruning_method=pruning_method,
+            objectives=_MINIMIZE,
+            search_method=SearchMethodConfig.from_method(TpeSearch()),
+            pruning_method=PruningMethodConfig.from_method(pruning_method),
             n_trials=40,
             seed=0,
         ),
@@ -253,9 +266,9 @@ def test_reporter_lets_pruning_method_stop_bad_trials(pruning_method: PruningMet
 
 def _pruning_settings(pruning_method: PruningMethod) -> OptimizerSettings:
     return OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=TpeSearch(),
-        pruning_method=pruning_method,
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(TpeSearch()),
+        pruning_method=PruningMethodConfig.from_method(pruning_method),
         n_trials=2,
     )
 
@@ -265,7 +278,7 @@ def test_warns_when_pruning_has_nothing_to_act_on() -> None:
         {"depth": {"distribution": "int", "low": 1, "high": 3}},
         _pruning_settings(MedianPruning()),
     )
-    with pytest.warns(UserWarning, match="pruning_method MedianPruning has no effect"):
+    with pytest.warns(UserWarning, match="pruning_method median has no effect"):
         optimizer.optimize(_distance_to_target)
 
 
@@ -282,12 +295,12 @@ def test_does_not_warn_when_pruning_is_usable_or_disabled() -> None:
 
 def test_storage_resumes_existing_study(tmp_path: Path) -> None:
     settings: OptimizerSettings = OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=TpeSearch(),
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(TpeSearch()),
         n_trials=3,
         seed=0,
         study_name="resume",
-        storage=f"sqlite:///{tmp_path / 'study.db'}",
+        storage_url=f"sqlite:///{tmp_path / 'study.db'}",
     )
     search_space: dict[str, object] = {"solver": {"learning_rate": {"distribution": "float", "low": 0.0, "high": 1.0}}}
     _optimizer(search_space, settings).optimize(_distance_to_target)
@@ -300,12 +313,12 @@ def test_resuming_with_a_seed_tries_new_values(search_method: SearchMethod, tmp_
     if search_method is QuasiMonteCarloSearch():
         pytest.importorskip("scipy")
     settings: OptimizerSettings = OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=search_method,
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(search_method),
         n_trials=5,
         seed=0,
         study_name="resume",
-        storage=f"sqlite:///{tmp_path / 'study.db'}",
+        storage_url=f"sqlite:///{tmp_path / 'study.db'}",
     )
     search_space: dict[str, object] = {"solver": {"learning_rate": {"distribution": "float", "low": 0.0, "high": 1.0}}}
     _optimizer(search_space, settings).optimize(_distance_to_target)
@@ -315,10 +328,10 @@ def test_resuming_with_a_seed_tries_new_values(search_method: SearchMethod, tmp_
 
 def test_resuming_a_finished_grid_runs_no_trial(tmp_path: Path) -> None:
     settings: OptimizerSettings = OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=GridSearch(),
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(GridSearch()),
         study_name="resume",
-        storage=f"sqlite:///{tmp_path / 'study.db'}",
+        storage_url=f"sqlite:///{tmp_path / 'study.db'}",
     )
     search_space: dict[str, object] = {"depth": {"distribution": "categorical", "candidates": [1, 2, 3]}}
     _optimizer(search_space, settings).optimize(_distance_to_target)
@@ -329,12 +342,12 @@ def test_resuming_a_finished_grid_runs_no_trial(tmp_path: Path) -> None:
 def test_resuming_an_interrupted_grid_runs_the_rest(tmp_path: Path) -> None:
     def settings(n_trials: int | None, seed: int | None) -> OptimizerSettings:
         return OptimizerSettings(
-            directions=[Direction.MINIMIZE],
-            search_method=GridSearch(),
+            objectives=_MINIMIZE,
+            search_method=SearchMethodConfig.from_method(GridSearch()),
             n_trials=n_trials,
             seed=seed,
             study_name="resume",
-            storage=f"sqlite:///{tmp_path / 'study.db'}",
+            storage_url=f"sqlite:///{tmp_path / 'study.db'}",
         )
 
     search_space: dict[str, object] = {"depth": {"distribution": "categorical", "candidates": [1, 2, 3]}}
@@ -363,11 +376,11 @@ def test_resuming_with_another_space_fails_before_any_trial(
     tmp_path: Path,
 ) -> None:
     settings: OptimizerSettings = OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=TpeSearch(),
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(TpeSearch()),
         n_trials=1,
         study_name="resume",
-        storage=f"sqlite:///{tmp_path / 'study.db'}",
+        storage_url=f"sqlite:///{tmp_path / 'study.db'}",
     )
     _optimizer({"depth": {"distribution": "int", "low": 1, "high": 3}}, settings).optimize(_distance_to_target)
     optimizer: ParameterOptimizer[SampleModelConfig] = _optimizer(other_search_space, settings)
@@ -381,21 +394,21 @@ def test_resuming_with_another_direction_fails_before_any_trial(tmp_path: Path) 
     _optimizer(
         search_space,
         OptimizerSettings(
-            directions=[Direction.MINIMIZE],
-            search_method=TpeSearch(),
+            objectives=_MINIMIZE,
+            search_method=SearchMethodConfig.from_method(TpeSearch()),
             n_trials=1,
             study_name="resume",
-            storage=storage_url,
+            storage_url=storage_url,
         ),
     ).optimize(_distance_to_target)
     optimizer: ParameterOptimizer[SampleModelConfig] = _optimizer(
         search_space,
         OptimizerSettings(
-            directions=[Direction.MAXIMIZE],
-            search_method=TpeSearch(),
+            objectives=_MAXIMIZE,
+            search_method=SearchMethodConfig.from_method(TpeSearch()),
             n_trials=1,
             study_name="resume",
-            storage=storage_url,
+            storage_url=storage_url,
         ),
     )
     with pytest.raises(ValueError, match="has directions"):
@@ -424,7 +437,9 @@ def test_every_sampled_method_runs(search_method: SearchMethod, required_module:
         search_space["mode"] = {"distribution": "categorical", "candidates": ["fast", "slow"]}
     result: OptimizationResult[SampleModelConfig] = _optimizer(
         search_space,
-        OptimizerSettings(directions=[Direction.MINIMIZE], search_method=search_method, n_trials=12, seed=0),
+        OptimizerSettings(
+            objectives=_MINIMIZE, search_method=SearchMethodConfig.from_method(search_method), n_trials=12, seed=0
+        ),
     ).optimize(_distance_to_target)
     assert len(result.study.trials) == 12
 
@@ -454,8 +469,8 @@ def test_value_rejected_next_to_every_other_value_fails_construction() -> None:
 
 def test_disabled_probing_defers_checks_to_the_trials() -> None:
     settings: OptimizerSettings = OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=TpeSearch(),
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(TpeSearch()),
         n_trials=20,
         seed=0,
         is_probing_enabled=False,
@@ -492,7 +507,7 @@ def test_part_of_a_configuration_tunes_values_seen_through_interpolation() -> No
         config_builder=DataclassBuilder(SampleModelConfig),
         base_config=root_config.model,
         search_space=_config({"mode": {"distribution": "categorical", "candidates": ["fast", "slow"]}}),
-        settings=OptimizerSettings(directions=[Direction.MINIMIZE], search_method=GridSearch()),
+        settings=OptimizerSettings(objectives=_MINIMIZE, search_method=SearchMethodConfig.from_method(GridSearch())),
     ).optimize(objective)
 
     assert sorted(names) == ["fast", "slow"]
@@ -502,11 +517,11 @@ def test_part_of_a_configuration_tunes_values_seen_through_interpolation() -> No
 
 def _base_config_settings(storage_url: str) -> OptimizerSettings:
     return OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=TpeSearch(),
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(TpeSearch()),
         n_trials=1,
         study_name="resume",
-        storage=storage_url,
+        storage_url=storage_url,
     )
 
 
@@ -575,11 +590,11 @@ def test_resuming_with_another_space_fails_with_only_pruned_trials(tmp_path: Pat
 
 def _grid_settings(storage_url: str, n_trials: int | None = None) -> OptimizerSettings:
     return OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=GridSearch(),
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(GridSearch()),
         n_trials=n_trials,
         study_name="resume",
-        storage=storage_url,
+        storage_url=storage_url,
     )
 
 
@@ -678,12 +693,12 @@ def test_grid_retry_limited_by_n_trials_stays_queued(tmp_path: Path) -> None:
 def test_resuming_a_grid_with_a_new_seed_evaluates_each_point_once(first_trials: int, tmp_path: Path) -> None:
     def settings(n_trials: int | None, seed: int) -> OptimizerSettings:
         return OptimizerSettings(
-            directions=[Direction.MINIMIZE],
-            search_method=GridSearch(),
+            objectives=_MINIMIZE,
+            search_method=SearchMethodConfig.from_method(GridSearch()),
             n_trials=n_trials,
             seed=seed,
             study_name="resume",
-            storage=f"sqlite:///{tmp_path / 'study.db'}",
+            storage_url=f"sqlite:///{tmp_path / 'study.db'}",
         )
 
     search_space: dict[str, object] = {
@@ -717,7 +732,12 @@ def test_every_sampled_method_follows_the_seed(search_method: SearchMethod, requ
                 "depth": {"distribution": "int", "low": 1, "high": 8},
                 "solver": {"learning_rate": {"distribution": "float", "low": 0.0, "high": 1.0}},
             },
-            OptimizerSettings(directions=[Direction.MINIMIZE], search_method=search_method, n_trials=12, seed=seed),
+            OptimizerSettings(
+                objectives=_MINIMIZE,
+                search_method=SearchMethodConfig.from_method(search_method),
+                n_trials=12,
+                seed=seed,
+            ),
         ).optimize(_distance_to_target)
         return [trial.params for trial in result.study.trials]
 
@@ -771,8 +791,8 @@ def test_timeout_stops_starting_new_trials() -> None:
     result: OptimizationResult[SampleModelConfig] = _optimizer(
         {"depth": {"distribution": "int", "low": 1, "high": 3}},
         OptimizerSettings(
-            directions=[Direction.MINIMIZE],
-            search_method=TpeSearch(),
+            objectives=_MINIMIZE,
+            search_method=SearchMethodConfig.from_method(TpeSearch()),
             n_trials=100,
             timeout_seconds=0.1,
         ),
@@ -823,15 +843,18 @@ def test_grid_does_not_retry_failed_points_outside_of_it(tmp_path: Path) -> None
 
 
 def test_several_objectives_return_the_pareto_front() -> None:
-    def objective(config: SampleModelConfig, reporter: TrialReporter) -> tuple[float, float]:
-        return float(config.depth), -float(config.depth)
+    def objective(config: SampleModelConfig, reporter: TrialReporter) -> dict[str, float]:
+        return {"first": float(config.depth), "second": -float(config.depth)}
 
     result: OptimizationResult[SampleModelConfig] = _optimizer(
         _DEPTH_GRID,
-        OptimizerSettings(directions=[Direction.MINIMIZE, Direction.MINIMIZE], search_method=GridSearch()),
+        OptimizerSettings(objectives=_TWO_OBJECTIVES, search_method=SearchMethodConfig.from_method(GridSearch())),
     ).optimize(objective)
     assert sorted(outcome.config.depth for outcome in result.best_trials) == [1, 2, 3, 4]
-    assert all(outcome.values == [outcome.config.depth, -outcome.config.depth] for outcome in result.best_trials)
+    assert all(
+        outcome.values == {"first": outcome.config.depth, "second": -outcome.config.depth}
+        for outcome in result.best_trials
+    )
     with pytest.raises(ValueError, match="choose among best_trials"):
         _ = result.best
     with pytest.raises(ValueError, match="single objective"):
@@ -839,12 +862,12 @@ def test_several_objectives_return_the_pareto_front() -> None:
 
 
 def test_several_objectives_without_a_tradeoff_have_one_best_trial() -> None:
-    def objective(config: SampleModelConfig, reporter: TrialReporter) -> tuple[float, float]:
-        return float(config.depth), float(config.depth)
+    def objective(config: SampleModelConfig, reporter: TrialReporter) -> dict[str, float]:
+        return {"first": float(config.depth), "second": float(config.depth)}
 
     result: OptimizationResult[SampleModelConfig] = _optimizer(
         _DEPTH_GRID,
-        OptimizerSettings(directions=[Direction.MINIMIZE, Direction.MINIMIZE], search_method=GridSearch()),
+        OptimizerSettings(objectives=_TWO_OBJECTIVES, search_method=SearchMethodConfig.from_method(GridSearch())),
     ).optimize(objective)
     assert result.best.config.depth == 1
 
@@ -855,7 +878,7 @@ def test_ties_of_a_single_objective_still_have_one_best_trial() -> None:
 
     result: OptimizationResult[SampleModelConfig] = _optimizer(
         _DEPTH_GRID,
-        OptimizerSettings(directions=[Direction.MINIMIZE], search_method=GridSearch()),
+        OptimizerSettings(objectives=_MINIMIZE, search_method=SearchMethodConfig.from_method(GridSearch())),
     ).optimize(objective)
     assert len(result.best_trials) == 1
     assert result.best.value == 0.0
@@ -875,14 +898,14 @@ def test_sampled_methods_handle_several_objectives(search_method: SearchMethod, 
     if required_module is not None:
         pytest.importorskip(required_module)
 
-    def objective(config: SampleModelConfig, reporter: TrialReporter) -> tuple[float, float]:
-        return config.solver.learning_rate, 1.0 - config.solver.learning_rate
+    def objective(config: SampleModelConfig, reporter: TrialReporter) -> dict[str, float]:
+        return {"first": config.solver.learning_rate, "second": 1.0 - config.solver.learning_rate}
 
     result: OptimizationResult[SampleModelConfig] = _optimizer(
         {"solver": {"learning_rate": {"distribution": "float", "low": 0.0, "high": 1.0}}},
         OptimizerSettings(
-            directions=[Direction.MINIMIZE, Direction.MINIMIZE],
-            search_method=search_method,
+            objectives=_TWO_OBJECTIVES,
+            search_method=SearchMethodConfig.from_method(search_method),
             n_trials=12,
             seed=0,
         ),
@@ -896,8 +919,8 @@ def test_method_without_several_objectives_fails_at_construction() -> None:
         _optimizer(
             {"solver": {"learning_rate": {"distribution": "float", "low": 0.0, "high": 1.0}}},
             OptimizerSettings(
-                directions=[Direction.MINIMIZE, Direction.MINIMIZE],
-                search_method=CmaEsSearch(),
+                objectives=_TWO_OBJECTIVES,
+                search_method=SearchMethodConfig.from_method(CmaEsSearch()),
                 n_trials=1,
             ),
         )
@@ -906,21 +929,80 @@ def test_method_without_several_objectives_fails_at_construction() -> None:
 def test_resuming_with_another_number_of_objectives_fails(tmp_path: Path) -> None:
     storage: str = f"sqlite:///{tmp_path / 'study.db'}"
 
-    def settings(directions: list[Direction]) -> OptimizerSettings:
+    def settings(objectives: dict[str, ObjectiveSettings]) -> OptimizerSettings:
         return OptimizerSettings(
-            directions=directions,
-            search_method=GridSearch(),
+            objectives=objectives,
+            search_method=SearchMethodConfig.from_method(GridSearch()),
             study_name="resume",
-            storage=storage,
+            storage_url=storage,
         )
 
-    _optimizer(_DEPTH_GRID, settings([Direction.MINIMIZE])).optimize(_depth_objective)
-    optimizer: ParameterOptimizer[SampleModelConfig] = _optimizer(
-        _DEPTH_GRID,
-        settings([Direction.MINIMIZE, Direction.MINIMIZE]),
-    )
+    _optimizer(_DEPTH_GRID, settings(_MINIMIZE)).optimize(_depth_objective)
+    optimizer: ParameterOptimizer[SampleModelConfig] = _optimizer(_DEPTH_GRID, settings(_TWO_OBJECTIVES))
     with pytest.raises(ValueError, match="has directions"):
         optimizer.optimize(_forbidden_objective)
+
+
+def test_resuming_with_another_objective_name_fails(tmp_path: Path) -> None:
+    def settings(name: str) -> OptimizerSettings:
+        return OptimizerSettings(
+            objectives={name: ObjectiveSettings(direction=Direction.MINIMIZE)},
+            search_method=SearchMethodConfig.from_method(GridSearch()),
+            study_name="resume",
+            storage_url=f"sqlite:///{tmp_path / 'study.db'}",
+        )
+
+    _optimizer(_DEPTH_GRID, settings("value")).optimize(_depth_objective)
+    with pytest.raises(ValueError, match=r"has objectives \['value'\]"):
+        _optimizer(_DEPTH_GRID, settings("loss")).optimize(_forbidden_objective)
+
+
+@pytest.mark.parametrize(
+    "objectives, returned",
+    [
+        (_TWO_OBJECTIVES, 1.0),
+        (_TWO_OBJECTIVES, {"first": 1.0}),
+        (_MINIMIZE, {"loss": 1.0}),
+    ],
+)
+def test_values_not_matching_the_objective_names_fail_the_trial(
+    objectives: dict[str, ObjectiveSettings], returned: float | dict[str, float]
+) -> None:
+    def objective(config: SampleModelConfig, reporter: TrialReporter) -> float | dict[str, float]:
+        return returned
+
+    optimizer: ParameterOptimizer[SampleModelConfig] = _optimizer(
+        _DEPTH_GRID, OptimizerSettings(objectives=objectives, search_method=SearchMethodConfig(method="grid"))
+    )
+    with pytest.raises(ValueError, match="Expected values for the objectives"):
+        optimizer.optimize(objective)
+
+
+def test_named_value_of_a_single_objective_is_accepted() -> None:
+    def objective(config: SampleModelConfig, reporter: TrialReporter) -> dict[str, float]:
+        return {"value": float(config.depth)}
+
+    result: OptimizationResult[SampleModelConfig] = _optimizer(
+        _DEPTH_GRID, OptimizerSettings(objectives=_MINIMIZE, search_method=SearchMethodConfig(method="grid"))
+    ).optimize(objective)
+    assert result.best.values == {"value": 1.0}
+
+
+def test_storage_object_conflicts_with_a_storage_url(tmp_path: Path) -> None:
+    settings: OptimizerSettings = OptimizerSettings(
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig(method="grid"),
+        study_name="resume",
+        storage_url=f"sqlite:///{tmp_path / 'study.db'}",
+    )
+    with pytest.raises(ValueError, match="not both"):
+        _optimizer(_DEPTH_GRID, settings, InMemoryStorage())
+    with pytest.raises(ValueError, match="study_name is required"):
+        _optimizer(
+            _DEPTH_GRID,
+            OptimizerSettings(objectives=_MINIMIZE, search_method=SearchMethodConfig(method="grid")),
+            InMemoryStorage(),
+        )
 
 
 def test_any_builder_can_produce_the_object_of_a_trial() -> None:
@@ -934,7 +1016,7 @@ def test_any_builder_can_produce_the_object_of_a_trial() -> None:
         config_builder=build_tuple,
         base_config=_config({"name": "plain", "depth": 0}),
         search_space=_config(_DEPTH_GRID),
-        settings=OptimizerSettings(directions=[Direction.MINIMIZE], search_method=GridSearch()),
+        settings=OptimizerSettings(objectives=_MINIMIZE, search_method=SearchMethodConfig.from_method(GridSearch())),
     ).optimize(objective)
     assert result.best.config == (1, "plain")
 
@@ -953,7 +1035,7 @@ def test_part_of_a_configuration_merged_with_overrides_keeps_them() -> None:
         config_builder=DataclassBuilder(SampleModelConfig),
         base_config=base_config,
         search_space=_config(_DEPTH_GRID),
-        settings=OptimizerSettings(directions=[Direction.MINIMIZE], search_method=GridSearch()),
+        settings=OptimizerSettings(objectives=_MINIMIZE, search_method=SearchMethodConfig.from_method(GridSearch())),
     ).optimize(objective)
     assert set(names) == {"merged"}
     assert result.best.resolved_config.name == "merged"
@@ -961,12 +1043,12 @@ def test_part_of_a_configuration_merged_with_overrides_keeps_them() -> None:
 
 def test_resuming_with_the_largest_seed_wraps_around(tmp_path: Path) -> None:
     settings: OptimizerSettings = OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=RandomSearch(),
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(RandomSearch()),
         n_trials=1,
         seed=2**32 - 1,
         study_name="resume",
-        storage=f"sqlite:///{tmp_path / 'study.db'}",
+        storage_url=f"sqlite:///{tmp_path / 'study.db'}",
     )
     search_space: dict[str, object] = {"depth": {"distribution": "int", "low": 1, "high": 3}}
     _optimizer(search_space, settings).optimize(_distance_to_target)
@@ -976,11 +1058,11 @@ def test_resuming_with_the_largest_seed_wraps_around(tmp_path: Path) -> None:
 
 def test_resume_ignored_paths_may_change_between_runs(tmp_path: Path) -> None:
     settings: OptimizerSettings = OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=TpeSearch(),
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(TpeSearch()),
         n_trials=1,
         study_name="resume",
-        storage=f"sqlite:///{tmp_path / 'study.db'}",
+        storage_url=f"sqlite:///{tmp_path / 'study.db'}",
         resume_ignored_paths=["name"],
     )
     search_space: DictConfig = _config({"depth": {"distribution": "int", "low": 1, "high": 3}})
@@ -999,11 +1081,11 @@ def test_resume_ignored_paths_may_change_between_runs(tmp_path: Path) -> None:
 
 def test_other_paths_still_fail_with_resume_ignored_paths(tmp_path: Path) -> None:
     settings: OptimizerSettings = OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=TpeSearch(),
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(TpeSearch()),
         n_trials=1,
         study_name="resume",
-        storage=f"sqlite:///{tmp_path / 'study.db'}",
+        storage_url=f"sqlite:///{tmp_path / 'study.db'}",
         resume_ignored_paths=["name"],
     )
     search_space: DictConfig = _config({"depth": {"distribution": "int", "low": 1, "high": 3}})
@@ -1027,10 +1109,10 @@ def test_other_paths_still_fail_with_resume_ignored_paths(tmp_path: Path) -> Non
 
 def test_grid_tries_every_step_of_numeric_parameters_and_retries_them(tmp_path: Path) -> None:
     settings: OptimizerSettings = OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=GridSearch(),
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(GridSearch()),
         study_name="resume",
-        storage=f"sqlite:///{tmp_path / 'study.db'}",
+        storage_url=f"sqlite:///{tmp_path / 'study.db'}",
     )
     search_space: dict[str, object] = {
         "depth": {"distribution": "int", "low": 1, "high": 5, "step": 2},
@@ -1077,7 +1159,7 @@ def test_callbacks_see_every_trial() -> None:
 def test_parallel_jobs_run_every_trial() -> None:
     result: OptimizationResult[SampleModelConfig] = _optimizer(
         _DEPTH_GRID,
-        OptimizerSettings(directions=[Direction.MINIMIZE], search_method=GridSearch(), n_jobs=2),
+        OptimizerSettings(objectives=_MINIMIZE, search_method=SearchMethodConfig.from_method(GridSearch()), n_jobs=2),
     ).optimize(_depth_objective)
     # Parallel workers of a grid may evaluate its last points twice.
     assert set(_completed_depths(result)) == {1, 2, 3, 4}
@@ -1085,15 +1167,17 @@ def test_parallel_jobs_run_every_trial() -> None:
 
 def test_storage_object_resumes_a_study() -> None:
     settings: OptimizerSettings = OptimizerSettings(
-        directions=[Direction.MINIMIZE],
-        search_method=TpeSearch(),
+        objectives=_MINIMIZE,
+        search_method=SearchMethodConfig.from_method(TpeSearch()),
         n_trials=1,
         study_name="resume",
-        storage=InMemoryStorage(),
     )
+    storage: InMemoryStorage = InMemoryStorage()
     search_space: dict[str, object] = {"depth": {"distribution": "int", "low": 1, "high": 3}}
-    _optimizer(search_space, settings).optimize(_distance_to_target)
-    result: OptimizationResult[SampleModelConfig] = _optimizer(search_space, settings).optimize(_distance_to_target)
+    _optimizer(search_space, settings, storage).optimize(_distance_to_target)
+    result: OptimizationResult[SampleModelConfig] = _optimizer(search_space, settings, storage).optimize(
+        _distance_to_target
+    )
     assert len(result.study.trials) == 2
 
 
@@ -1113,9 +1197,9 @@ def test_options_of_a_pruning_method_build(pruning_method: PruningMethod) -> Non
     result: OptimizationResult[SampleModelConfig] = _optimizer(
         {"depth": {"distribution": "int", "low": 1, "high": 3}},
         OptimizerSettings(
-            directions=[Direction.MINIMIZE],
-            search_method=RandomSearch(),
-            pruning_method=pruning_method,
+            objectives=_MINIMIZE,
+            search_method=SearchMethodConfig.from_method(RandomSearch()),
+            pruning_method=PruningMethodConfig.from_method(pruning_method),
             n_trials=1,
         ),
     ).optimize(objective)
@@ -1137,6 +1221,8 @@ def test_options_of_a_search_method_reach_the_run(search_method: SearchMethod, r
         pytest.importorskip(required_module)
     result: OptimizationResult[SampleModelConfig] = _optimizer(
         {"solver": {"learning_rate": {"distribution": "float", "low": 0.1, "high": 0.9}}},
-        OptimizerSettings(directions=[Direction.MINIMIZE], search_method=search_method, n_trials=8, seed=0),
+        OptimizerSettings(
+            objectives=_MINIMIZE, search_method=SearchMethodConfig.from_method(search_method), n_trials=8, seed=0
+        ),
     ).optimize(_distance_to_target)
     assert len(result.study.trials) == 8

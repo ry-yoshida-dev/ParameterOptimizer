@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import cast
 
 import pytest
 from omegaconf import DictConfig, OmegaConf
@@ -18,6 +19,7 @@ from parameter_optimizer import (
     PruningMethod,
     Registry,
     SearchMethod,
+    SearchMethodConfig,
     SearchSpace,
     TrialReporter,
     parameter_spec_registry,
@@ -127,14 +129,15 @@ def _config(content: dict[str, object]) -> DictConfig:
 def test_custom_implementations_are_selectable_from_a_configuration() -> None:
     settings: OptimizerSettings = OptimizerSettings.from_config(
         {
-            "directions": ["minimize"],
-            "search_method": {"name": "sample_search", "label": "custom"},
-            "pruning_method": "sample_pruning",
+            "objectives": {"value": {"direction": "minimize"}},
+            "search_method": {"method": "sample_search", "parameters": {"label": "custom"}},
+            "pruning_method": {"method": "sample_pruning"},
             "n_trials": 5,
             "seed": 0,
         },
     )
-    assert settings.search_method == SampleSearch(label="custom")
+    assert settings.search_method.build() == SampleSearch(label="custom")
+    assert SearchMethodConfig.from_method(SampleSearch(label="custom")) == settings.search_method
 
     def objective(config: SampleModelConfig, reporter: TrialReporter) -> float:
         reporter.report(0.0, 0)
@@ -160,7 +163,12 @@ def test_values_of_a_transforming_spec_reach_the_result() -> None:
         base_config=_config({"name": "base", "solver": {"learning_rate": 0.5, "momentum": 0.9}}),
         search_space=_config({"depth": {"distribution": "sample_power_of_two", "max_exponent": 3}}),
         settings=OptimizerSettings.from_config(
-            {"directions": ["minimize"], "search_method": "sample_search", "n_trials": 30, "seed": 0}
+            {
+                "objectives": {"value": {"direction": "minimize"}},
+                "search_method": {"method": "sample_search"},
+                "n_trials": 30,
+                "seed": 0,
+            }
         ),
     ).optimize(objective)
     assert result.best.config.depth == 8
@@ -196,19 +204,23 @@ def test_registry_works_for_any_interface() -> None:
 
     registry: Registry[Shape] = Registry(base_class=Shape, key="kind")
     registry.register("circle")(Circle)
-    assert registry.build("circle") == Circle()
-    assert registry.build({"kind": "circle", "radius": 2.0}) == Circle(radius=2.0)
+    assert registry.build("circle", {}) == Circle()
+    assert registry.build("circle", {"radius": 2.0}) == Circle(radius=2.0)
+    assert registry.name_of(Circle) == "circle"
+    with pytest.raises(ValueError, match="not registered"):
+        registry.name_of(Shape)
 
 
 @pytest.mark.parametrize(
-    "definition, error_type",
+    "name, fields, error_type",
     [
-        ("unknown", ValueError),
-        ({"radius": 1.0}, ValueError),
-        ({"name": 3}, ValueError),
-        (3, TypeError),
+        ("unknown", {}, ValueError),
+        ("sample_search", {"radius": 1.0}, ValueError),
+        (3, {}, TypeError),
     ],
 )
-def test_registry_rejects_invalid_definitions(definition: object, error_type: type[Exception]) -> None:
+def test_registry_rejects_invalid_definitions(
+    name: object, fields: dict[str, object], error_type: type[Exception]
+) -> None:
     with pytest.raises(error_type):
-        search_method_registry.build(definition)
+        search_method_registry.build(cast(str, name), fields)

@@ -32,13 +32,21 @@ Homepage = "https://github.com/ry-yoshida-dev/ParameterOptimizer"
 cma-es = ["cmaes"]
 gaussian-process = ["scipy", "torch"]
 quasi-monte-carlo = ["scipy"]
-dev = ["pytest>=8.0", "mypy", "basedpyright", "ruff"]
+
+[dependency-groups]
+dev = [
+    "basedpyright",
+    "dictconfig-handler>=0.2.0",
+    "mypy",
+    "pytest>=8.0",
+    "ruff",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-parameter_optimizer = ["py.typed"]
+parameter_optimizer = ["py.typed", "config/*/*.yaml", "config/*/*/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -66,7 +74,7 @@ select = ["E", "F", "I"]
 
 [tool.uv]
 exclude-newer = "7 days"
-exclude-newer-package = {dataclass-initializer = false, parameter-validator = false}
+exclude-newer-package = {dataclass-initializer = false, dictconfig-handler = false, parameter-validator = false}
 
 [[tool.uv.index]]
 name = "ry-yoshida-dev"
@@ -74,4 +82,5 @@ url = "https://ry-yoshida-dev.github.io/python-index/simple/"
 
 [tool.uv.sources]
 dataclass-initializer = {index = "ry-yoshida-dev"}
+dictconfig-handler = {index = "ry-yoshida-dev"}
 parameter-validator = {index = "ry-yoshida-dev"}

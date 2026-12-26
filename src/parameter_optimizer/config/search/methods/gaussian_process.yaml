@@ -1,0 +1,4 @@
+method: gaussian_process
+parameters:
+  startup_trial_count: 10
+  is_deterministic_objective: false

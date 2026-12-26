@@ -1,4 +1,5 @@
 from .method import SearchMethod, search_method_registry
+from .method_config import SearchMethodConfig
 from .methods import (
     CmaEsSearch,
     GaussianProcessSearch,
@@ -20,6 +21,7 @@ __all__ = [
     "QuasiMonteCarloSequence",
     "RandomSearch",
     "SearchMethod",
+    "SearchMethodConfig",
     "SearchSpace",
     "TpeSearch",
     "search_method_registry",

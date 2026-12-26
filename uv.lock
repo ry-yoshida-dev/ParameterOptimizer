@@ -7,10 +7,11 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-19T14:29:19.534304Z"
+exclude-newer = "2026-12-19T22:30:28.807759Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
+dictconfig-handler = false
 dataclass-initializer = false
 parameter-validator = false
 
@@ -226,6 +227,19 @@ dependencies = [
 sdist = { url = "https://github.com/ry-yoshida-dev/DataclassInitializer/releases/download/v0.2.0/dataclass_initializer-0.2.0.tar.gz", hash = "sha256:e471548483a072163c7c70720b8d772d0e9f2d0b645a64b6333183fc1ac8ccb8" }
 wheels = [
     { url = "https://github.com/ry-yoshida-dev/DataclassInitializer/releases/download/v0.2.0/dataclass_initializer-0.2.0-py3-none-any.whl", hash = "sha256:d241c87261b79e8d8381783d80c3af28aee506b7b3444673f8908ec7ce5fa90e" },
+]
+
+[[package]]
+name = "dictconfig-handler"
+version = "0.2.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "dataclass-initializer" },
+    { name = "omegaconf" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.2.0/dictconfig_handler-0.2.0.tar.gz", hash = "sha256:ff18d15787ba7e2ff50c589c34ce6d3ba5b1d01f977ffe95224c1fa95318f376" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.2.0/dictconfig_handler-0.2.0-py3-none-any.whl", hash = "sha256:b0e8d6b530bf68621a8d4c0d0ef407c0329dfe4e8e277cca29e38715f236418c" },
 ]
 
 [[package]]
@@ -869,12 +883,6 @@ dependencies = [
 cma-es = [
     { name = "cmaes" },
 ]
-dev = [
-    { name = "basedpyright" },
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "ruff" },
-]
 gaussian-process = [
     { name = "scipy" },
     { name = "torch" },
@@ -883,22 +891,36 @@ quasi-monte-carlo = [
     { name = "scipy" },
 ]
 
+[package.dev-dependencies]
+dev = [
+    { name = "basedpyright" },
+    { name = "dictconfig-handler" },
+    { name = "mypy" },
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
 [package.metadata]
 requires-dist = [
-    { name = "basedpyright", marker = "extra == 'dev'" },
     { name = "cmaes", marker = "extra == 'cma-es'" },
     { name = "dataclass-initializer", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "mypy", marker = "extra == 'dev'" },
     { name = "omegaconf", specifier = ">=2.3" },
     { name = "optuna", specifier = ">=5.0" },
     { name = "parameter-validator", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
-    { name = "ruff", marker = "extra == 'dev'" },
     { name = "scipy", marker = "extra == 'gaussian-process'" },
     { name = "scipy", marker = "extra == 'quasi-monte-carlo'" },
     { name = "torch", marker = "extra == 'gaussian-process'" },
 ]
-provides-extras = ["cma-es", "gaussian-process", "quasi-monte-carlo", "dev"]
+provides-extras = ["cma-es", "gaussian-process", "quasi-monte-carlo"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "basedpyright" },
+    { name = "dictconfig-handler", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "mypy" },
+    { name = "pytest", specifier = ">=8.0" },
+    { name = "ruff" },
+]
 
 [[package]]
 name = "parameter-validator"

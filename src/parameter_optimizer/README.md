@@ -15,6 +15,8 @@ public is imported from `parameter_optimizer` itself.
 | [result.py](result.py) | `OptimizationResult`: output of an optimization |
 | [trial_outcome.py](trial_outcome.py) | `TrialOutcome`: one of the best trials |
 | [registry.py](registry.py) | `Registry`: named implementations of an interface, selectable from a configuration |
+| [method_config.py](method_config.py) | `MethodConfig`: a registered implementation and its parameters, as written in a config section |
+| [config/](config/README.md) | YAML presets of every method and usage mode, mirroring the code |
 | [builder/](builder/README.md) | How a plain configuration becomes the target |
 | [objective/](objective/README.md) | The function being optimized |
 | [parameter/](parameter/README.md) | Definition of one parameter |

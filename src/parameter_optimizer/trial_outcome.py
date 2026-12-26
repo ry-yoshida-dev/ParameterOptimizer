@@ -16,15 +16,15 @@ class TrialOutcome[ConfigT]:
         Object built from the parameters.
     resolved_config : DictConfig
         Base configuration with the parameters written in; usable as a normal configuration.
-    values : list[float]
-        Objective values, one per direction.
+    values : dict[str, float]
+        Objective values keyed by objective name.
     parameters : dict[str, ParameterValue]
         Values keyed by parameter path.
     """
 
     config: ConfigT
     resolved_config: DictConfig
-    values: list[float]
+    values: dict[str, float]
     parameters: dict[str, ParameterValue]
 
     @property
@@ -44,4 +44,4 @@ class TrialOutcome[ConfigT]:
         """
         if len(self.values) != 1:
             raise ValueError(f"Expected a single objective value. got {self.values}")
-        return self.values[0]
+        return next(iter(self.values.values()))

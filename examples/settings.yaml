@@ -1,4 +1,7 @@
-directions: [minimize]
-search_method: tpe
+objectives:
+  value:
+    direction: minimize
+search_method:
+  method: tpe
 n_trials: 50
 seed: 0

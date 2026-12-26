@@ -101,4 +101,4 @@ class SearchMethod(ABC):
         """
 
 
-search_method_registry: Registry[SearchMethod] = Registry(base_class=SearchMethod, key="name")
+search_method_registry: Registry[SearchMethod] = Registry(base_class=SearchMethod, key="method")

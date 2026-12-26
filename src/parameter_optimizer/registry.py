@@ -3,6 +3,7 @@ from dataclasses import is_dataclass
 from typing import cast
 
 from dataclass_initializer import DataclassInitializer
+from parameter_validator import ParameterValidator
 
 
 class Registry[BaseT]:
@@ -14,7 +15,7 @@ class Registry[BaseT]:
     base_class : type[object]
         Interface every implementation must derive from.
     key : str
-        Key holding the name of the implementation in a definition.
+        Key holding the name of the implementation in a configuration, such as ``method``.
     """
 
     def __init__(self, *, base_class: type[object], key: str) -> None:
@@ -62,14 +63,16 @@ class Registry[BaseT]:
 
         return decorator
 
-    def build(self, definition: object) -> BaseT:
+    def build(self, name: str, fields: Mapping[str, object]) -> BaseT:
         """
-        Create the implementation a definition selects.
+        Create the implementation registered under a name.
 
         Parameters
         ----------
-        definition : object
-            Name of the implementation, or a mapping of its name under ``key`` and its fields.
+        name : str
+            Name of the implementation.
+        fields : Mapping[str, object]
+            Fields of the implementation; missing fields take their defaults.
 
         Returns
         -------
@@ -79,18 +82,35 @@ class Registry[BaseT]:
         Raises
         ------
         TypeError
-            If ``definition`` is neither a name nor a mapping, or a field has the wrong type.
+            If ``name`` is not a string or a field has the wrong type.
         ValueError
-            If the name is missing or unknown, or a field is missing, unknown or rejected by the implementation.
+            If the name is unknown, or a field is unknown or rejected by the implementation.
         """
-        fields: dict[str, object]
-        if isinstance(definition, str):
-            fields = {self._key: definition}
-        elif isinstance(definition, Mapping):
-            fields = {str(key): value for key, value in cast("Mapping[object, object]", definition).items()}
-        else:
-            raise TypeError(f"Expected a name or a mapping for {self._key}. got {type(definition).__name__}")
-        name: object = fields.pop(self._key, None)
-        if not isinstance(name, str) or name not in self._implementations:
+        ParameterValidator.require_instances(str, **{self._key: name})
+        if name not in self._implementations:
             raise ValueError(f"Unknown {self._key} {name}. Registered: {sorted(self._implementations)}")
-        return DataclassInitializer.build(self._implementations[name], fields)
+        return DataclassInitializer.build(self._implementations[name], dict(fields))
+
+    def name_of(self, implementation: type[object]) -> str:
+        """
+        Find the name an implementation is registered under.
+
+        Parameters
+        ----------
+        implementation : type[object]
+            Registered class.
+
+        Returns
+        -------
+        str
+            Name written in a configuration.
+
+        Raises
+        ------
+        ValueError
+            If the class is not registered.
+        """
+        for name, registered in self._implementations.items():
+            if registered is implementation:
+                return name
+        raise ValueError(f"{implementation.__name__} is not registered as a {self._key}.")

@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Mapping
 from typing import Protocol
 
 from .reporter import TrialReporter
@@ -7,7 +7,7 @@ from .reporter import TrialReporter
 class Objective[ConfigT](Protocol):
     """Evaluates one configuration; expensive resources should be cached by the implementation between calls."""
 
-    def __call__(self, config: ConfigT, reporter: TrialReporter, /) -> float | Sequence[float]:
+    def __call__(self, config: ConfigT, reporter: TrialReporter, /) -> float | Mapping[str, float]:
         """
         Score a configuration.
 
@@ -20,7 +20,8 @@ class Objective[ConfigT](Protocol):
 
         Returns
         -------
-        float | Sequence[float]
-            Objective value, or one value per direction with several objectives.
+        float | Mapping[str, float]
+            Objective value, or a value for every objective name of the settings; a single value is accepted only with
+            one objective.
         """
         ...

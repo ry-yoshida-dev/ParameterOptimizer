@@ -6,14 +6,16 @@ import optuna
 from omegaconf import DictConfig, OmegaConf
 from optuna import Study, Trial
 from optuna.distributions import BaseDistribution
+from optuna.storages import BaseStorage
 from optuna.study import StudyDirection
 from optuna.trial import FrozenTrial, TrialState
 
 from .builder import ConfigBuilder
 from .objective import Objective, TrialReporter
 from .parameter import ParameterValue
+from .pruning import PruningMethod
 from .result import OptimizationResult
-from .search import SearchSpace
+from .search import SearchMethod, SearchSpace
 from .settings import OptimizerSettings
 from .trial_outcome import TrialOutcome
 
@@ -36,6 +38,9 @@ class ParameterOptimizer[ConfigT]:
         definition with a ``distribution`` key.
     settings : OptimizerSettings
         How the optimization runs.
+    storage : BaseStorage | None
+        Optuna storage used instead of ``settings.storage_url``, such as a journal storage; None uses the URL, or keeps
+        the study in memory without one.
 
     Raises
     ------
@@ -45,11 +50,13 @@ class ParameterOptimizer[ConfigT]:
         If a probed value has the wrong type for its field.
     ValueError
         If the search space is invalid, a key is unknown to ``config_builder``, a probed value is rejected by it next to
-        every tried combination, or the search method does not support the parameters or the number of objectives.
+        every tried combination, the search method does not support the parameters or the number of objectives, or
+        ``storage`` is given together with ``settings.storage_url`` or without ``settings.study_name``.
     """
 
     _BASE_CONFIG_DIGEST_ATTRIBUTE: str = "parameter_optimizer.base_config_digest"
     _VALUES_ATTRIBUTE: str = "parameter_optimizer.values"
+    _OBJECTIVE_NAMES_ATTRIBUTE: str = "parameter_optimizer.objective_names"
 
     def __init__(
         self,
@@ -58,12 +65,25 @@ class ParameterOptimizer[ConfigT]:
         base_config: DictConfig,
         search_space: DictConfig,
         settings: OptimizerSettings,
+        storage: BaseStorage | None = None,
     ) -> None:
+        if storage is not None:
+            if settings.storage_url is not None:
+                raise ValueError("Give either storage or settings.storage_url, not both.")
+            if settings.study_name is None:
+                raise ValueError("settings.study_name is required with storage, otherwise the study cannot be resumed.")
         self._config_builder: ConfigBuilder[ConfigT] = config_builder
         self._base_config: DictConfig = base_config
         self._search_space: SearchSpace = SearchSpace.from_config(search_space)
         self._settings: OptimizerSettings = settings
-        self._settings.search_method.validate(self._search_space, len(self._settings.directions))
+        self._storage: str | BaseStorage | None = settings.storage_url if storage is None else storage
+        self._search_method: SearchMethod = settings.search_method.build()
+        self._pruning_method: PruningMethod = settings.pruning_method.build()
+        self._objective_names: list[str] = list(settings.objectives)
+        self._directions: list[StudyDirection] = [
+            objective.direction.to_study_direction() for objective in settings.objectives.values()
+        ]
+        self._search_method.validate(self._search_space, len(self._objective_names))
         if settings.is_probing_enabled:
             for probe_group in self._search_space.iter_probe_groups():
                 self._require_buildable(probe_group)
@@ -96,29 +116,31 @@ class ParameterOptimizer[ConfigT]:
         RuntimeError
             If no trial completed.
         ValueError
-            If a resumed study has other directions, another search space or another base configuration.
+            If a resumed study has other objectives, another search space or another base configuration, or the
+            objective returns values that do not match the objective names; the latter stops the run unless
+            ``caught_exceptions`` holds ``ValueError``.
         """
         study: Study = optuna.create_study(
-            storage=self._settings.storage,
-            pruner=self._settings.pruning_method.build(),
+            storage=self._storage,
+            pruner=self._pruning_method.build(),
             study_name=self._settings.study_name,
-            directions=[direction.to_study_direction() for direction in self._settings.directions],
-            load_if_exists=self._settings.storage is not None,
+            directions=self._directions,
+            load_if_exists=self._storage is not None,
         )
         self._validate_resumed_study(study)
         seed: int | None = self._settings.seed_after(len(study.get_trials(deepcopy=False)))
-        if not self._settings.search_method.prepare(study, self._search_space, seed):
+        if not self._search_method.prepare(study, self._search_space, seed):
             return self._summarize(study)
 
-        def evaluate(trial: Trial) -> float | Sequence[float]:
+        def evaluate(trial: Trial) -> float | list[float]:
             values: dict[str, ParameterValue] = self._search_space.suggest(trial)
             # A parameter specification may transform what Optuna records, so the recorded parameters cannot rebuild it.
             trial.set_user_attr(self._VALUES_ATTRIBUTE, values)
             config: ConfigT = self._build_config(values)
             reporter: TrialReporter = TrialReporter(trial)
-            objective_value: float | Sequence[float] = objective(config, reporter)
+            objective_value: float | Mapping[str, float] = objective(config, reporter)
             self._warn_if_pruning_is_ineffective(reporter)
-            return objective_value
+            return self._order_objective_values(objective_value)
 
         study.optimize(
             evaluate,
@@ -133,11 +155,11 @@ class ParameterOptimizer[ConfigT]:
     def _validate_resumed_study(self, study: Study) -> None:
         # Optuna keeps the stored directions and accepts other ranges without complaint, which would silently optimize
         # the opposite way or mix incomparable trials.
-        expected_directions: list[StudyDirection] = [
-            direction.to_study_direction() for direction in self._settings.directions
-        ]
-        if study.directions != expected_directions:
+        if study.directions != self._directions:
             raise ValueError(f"Study {study.study_name} has directions {[item.name for item in study.directions]}.")
+        stored_names: list[str] | None = study.user_attrs.get(self._OBJECTIVE_NAMES_ATTRIBUTE)
+        if stored_names is not None and stored_names != self._objective_names:
+            raise ValueError(f"Study {study.study_name} has objectives {stored_names}.")
         expected_distributions: dict[str, BaseDistribution] = self._search_space.optuna_distributions
         for trial in study.get_trials(deepcopy=False, states=(TrialState.COMPLETE, TrialState.PRUNED)):
             if trial.distributions != expected_distributions:
@@ -154,6 +176,7 @@ class ParameterOptimizer[ConfigT]:
                 + "List the keys that may change in resume_ignored_paths."
             )
         study.set_user_attr(self._BASE_CONFIG_DIGEST_ATTRIBUTE, digest)
+        study.set_user_attr(self._OBJECTIVE_NAMES_ATTRIBUTE, self._objective_names)
 
     def _base_config_digest(self) -> str:
         # The tuned keys are overwritten by every trial, so their base values must not count as a change.
@@ -163,13 +186,24 @@ class ParameterOptimizer[ConfigT]:
         return hashlib.sha256(OmegaConf.to_yaml(fixed_config, sort_keys=True).encode()).hexdigest()
 
     def _warn_if_pruning_is_ineffective(self, reporter: TrialReporter) -> None:
-        if self._settings.pruning_method.is_stopping_trials and not reporter.is_reported:
+        if self._pruning_method.is_stopping_trials and not reporter.is_reported:
             warnings.warn(
-                f"pruning_method {type(self._settings.pruning_method).__name__} has no effect "
+                f"pruning_method {self._settings.pruning_method.method} has no effect "
                 + "because the objective did not call reporter.report.",
                 UserWarning,
                 stacklevel=2,
             )
+
+    def _order_objective_values(self, objective_value: float | Mapping[str, float]) -> float | list[float]:
+        if not isinstance(objective_value, Mapping):
+            if len(self._objective_names) != 1:
+                raise ValueError(f"Expected values for the objectives {self._objective_names}. got {objective_value}")
+            return objective_value
+        if set(objective_value) != set(self._objective_names):
+            raise ValueError(
+                f"Expected values for the objectives {self._objective_names}. got {sorted(objective_value)}"
+            )
+        return [objective_value[name] for name in self._objective_names]
 
     def _require_buildable(self, probe_group: Iterable[Mapping[str, ParameterValue]]) -> None:
         first_error: ValueError | None = None
@@ -199,6 +233,6 @@ class ParameterOptimizer[ConfigT]:
         return TrialOutcome(
             config=self._build_config(parameters),
             resolved_config=self._search_space.apply(self._base_config, parameters),
-            values=list(trial.values),
+            values=dict(zip(self._objective_names, trial.values, strict=True)),
             parameters=parameters,
         )

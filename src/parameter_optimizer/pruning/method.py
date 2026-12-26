@@ -34,4 +34,4 @@ class PruningMethod(ABC):
         """
 
 
-pruning_method_registry: Registry[PruningMethod] = Registry(base_class=PruningMethod, key="name")
+pruning_method_registry: Registry[PruningMethod] = Registry(base_class=PruningMethod, key="method")

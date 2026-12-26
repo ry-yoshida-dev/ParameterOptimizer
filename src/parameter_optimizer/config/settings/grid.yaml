@@ -1,0 +1,17 @@
+objectives:
+  value:
+    direction: minimize
+search_method:
+  method: grid
+  parameters: {}
+n_trials: null
+timeout_seconds: null
+pruning_method:
+  method: none
+  parameters: {}
+seed: null
+n_jobs: 1
+study_name: null
+storage_url: null
+resume_ignored_paths: []
+is_probing_enabled: true
