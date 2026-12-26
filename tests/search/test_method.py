@@ -1,3 +1,6 @@
+from collections.abc import Callable
+from typing import cast
+
 import pytest
 from omegaconf import DictConfig, OmegaConf
 
@@ -7,6 +10,7 @@ from parameter_optimizer import (
     GeneticSearch,
     GridSearch,
     QuasiMonteCarloSearch,
+    QuasiMonteCarloSequence,
     RandomSearch,
     SearchMethod,
     SearchSpace,
@@ -74,3 +78,23 @@ def test_reports_missing_optional_dependency(
     monkeypatch.setattr("parameter_optimizer.search.method.find_spec", _find_no_module)
     with pytest.raises(ModuleNotFoundError, match=f"Install the {extra} extra"):
         method.validate(_space(_NUMERIC), 1)
+
+
+@pytest.mark.parametrize(
+    "build, error_type",
+    [
+        (lambda: TpeSearch(startup_trial_count=-1), ValueError),
+        (lambda: TpeSearch(candidate_count=0), ValueError),
+        (lambda: TpeSearch(is_grouped=True), ValueError),
+        (lambda: TpeSearch(startup_trial_count=cast(int, 1.5)), TypeError),
+        (lambda: GaussianProcessSearch(is_deterministic_objective=cast(bool, 1)), TypeError),
+        (lambda: CmaEsSearch(population_size=0), ValueError),
+        (lambda: GeneticSearch(population_size=1), ValueError),
+        (lambda: GeneticSearch(crossover_probability=1.5), ValueError),
+        (lambda: GeneticSearch(mutation_probability=float("nan")), ValueError),
+        (lambda: QuasiMonteCarloSearch(sequence=cast(QuasiMonteCarloSequence, "sobol")), TypeError),
+    ],
+)
+def test_methods_reject_invalid_options(build: Callable[[], SearchMethod], error_type: type[Exception]) -> None:
+    with pytest.raises(error_type):
+        build()

@@ -1,4 +1,5 @@
 from optuna import Trial, TrialPruned
+from parameter_validator import ParameterValidator
 
 
 class TrialReporter:
@@ -40,9 +41,13 @@ class TrialReporter:
 
         Raises
         ------
+        TypeError
+            If ``step`` is not an integer or ``value`` is not a real number.
         TrialPruned
             If the pruner decides to stop this trial; let it propagate out of the objective.
         """
+        ParameterValidator.require_integers(step=step)
+        ParameterValidator.require_real_numbers(value=value)
         self._is_reported = True
         self._trial.report(value, step)
         if self._trial.should_prune():

@@ -7,11 +7,12 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-19T12:12:07.200222Z"
+exclude-newer = "2026-12-19T14:29:19.534304Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
 dataclass-initializer = false
+parameter-validator = false
 
 [[package]]
 name = "alembic"
@@ -861,6 +862,7 @@ dependencies = [
     { name = "dataclass-initializer" },
     { name = "omegaconf" },
     { name = "optuna" },
+    { name = "parameter-validator" },
 ]
 
 [package.optional-dependencies]
@@ -889,6 +891,7 @@ requires-dist = [
     { name = "mypy", marker = "extra == 'dev'" },
     { name = "omegaconf", specifier = ">=2.3" },
     { name = "optuna", specifier = ">=5.0" },
+    { name = "parameter-validator", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "ruff", marker = "extra == 'dev'" },
     { name = "scipy", marker = "extra == 'gaussian-process'" },
@@ -896,6 +899,18 @@ requires-dist = [
     { name = "torch", marker = "extra == 'gaussian-process'" },
 ]
 provides-extras = ["cma-es", "gaussian-process", "quasi-monte-carlo", "dev"]
+
+[[package]]
+name = "parameter-validator"
+version = "0.1.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/ParameterValidator/releases/download/v0.1.0/parameter_validator-0.1.0.tar.gz", hash = "sha256:841d028812c52c35234b786ed6593aa0bc197d8b73e34196a4b568b0870aadaf" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/ParameterValidator/releases/download/v0.1.0/parameter_validator-0.1.0-py3-none-any.whl", hash = "sha256:c000ad872450c5023e2798da437686bb8243fe5c1041642b1bbd75aa66986846" },
+]
 
 [[package]]
 name = "pathspec"

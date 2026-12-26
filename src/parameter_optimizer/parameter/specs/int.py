@@ -1,8 +1,8 @@
 from dataclasses import dataclass
-from typing import cast
 
 from optuna import Trial
 from optuna.distributions import BaseDistribution, IntDistribution
+from parameter_validator import ParameterValidator
 
 from ..spec import ParameterSpec, parameter_spec_registry
 from ..value import ParameterValue
@@ -29,7 +29,7 @@ class IntSpec(ParameterSpec):
     Raises
     ------
     TypeError
-        If a bound is not an int; a bool is not accepted.
+        If a bound or the step is not an integer, or ``is_log`` is not a boolean; a bool is not an integer.
     ValueError
         If the range is empty, a logarithmic range starts below one or has a step, or the step is not positive.
     """
@@ -40,9 +40,8 @@ class IntSpec(ParameterSpec):
     step: int | None = None
 
     def __post_init__(self) -> None:
-        for bound in (cast(object, self.low), cast(object, self.high)):
-            if type(bound) is not int:
-                raise TypeError(f"int bounds must be int. got {type(bound).__name__}: {bound}")
+        ParameterValidator.require_integers(low=self.low, high=self.high, step=self.step)
+        ParameterValidator.require_booleans(is_log=self.is_log)
         if self.low >= self.high:
             raise ValueError(f"int requires low < high. got low={self.low}, high={self.high}")
         if self.is_log and self.low < 1:

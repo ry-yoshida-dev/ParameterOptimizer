@@ -1,11 +1,11 @@
-import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import ClassVar, cast
+from typing import cast
 
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig, OmegaConf
 from optuna.storages import BaseStorage
+from parameter_validator import MAX_SEED, ParameterValidator
 
 from .objective import Direction
 from .pruning import NoPruning, PruningMethod, pruning_method_registry
@@ -48,14 +48,14 @@ class OptimizerSettings:
 
     Raises
     ------
+    TypeError
+        If a field has the wrong type.
     ValueError
         If ``directions`` is empty, ``n_trials`` is not positive, ``timeout_seconds`` is not positive and finite,
         ``seed`` is outside what Optuna accepts, ``n_jobs`` is neither positive nor -1, ``storage`` lacks a
         ``study_name``, a pruning rule is used with several objectives, or a search method that does not end by itself
         has neither ``n_trials`` nor ``timeout_seconds``.
     """
-
-    _SEED_RANGE: ClassVar[int] = 2**32
 
     directions: list[Direction]
     search_method: SearchMethod
@@ -72,15 +72,17 @@ class OptimizerSettings:
     def __post_init__(self) -> None:
         if not self.directions:
             raise ValueError("directions must hold at least one direction.")
+        ParameterValidator.require_integers(n_trials=self.n_trials)
+        ParameterValidator.require_seeds(seed=self.seed)
+        ParameterValidator.require_job_counts(n_jobs=self.n_jobs)
+        ParameterValidator.require_booleans(is_probing_enabled=self.is_probing_enabled)
         if self.n_trials is not None and self.n_trials <= 0:
             raise ValueError(f"n_trials must be positive. got {self.n_trials}")
-        if self.timeout_seconds is not None and (
-            not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0.0
-        ):
-            raise ValueError(f"timeout_seconds must be positive and finite. got {self.timeout_seconds}")
-        if self.seed is not None and not 0 <= self.seed < self._SEED_RANGE:
-            raise ValueError(f"seed must be between 0 and 2**32 - 1. got {self.seed}")
-        if self.n_jobs <= 0 and self.n_jobs != -1:
+        if self.timeout_seconds is not None:
+            ParameterValidator.require_finite_numbers(timeout_seconds=self.timeout_seconds)
+            if self.timeout_seconds <= 0.0:
+                raise ValueError(f"timeout_seconds must be positive. got {self.timeout_seconds}")
+        if self.n_jobs < -1:
             raise ValueError(f"n_jobs must be positive or -1. got {self.n_jobs}")
         if self.storage is not None and self.study_name is None:
             raise ValueError("study_name is required with storage, otherwise the study cannot be resumed.")
@@ -140,4 +142,4 @@ class OptimizerSettings:
         int | None
             Seed offset by ``trial_count``, or None for a non-reproducible run.
         """
-        return None if self.seed is None else (self.seed + trial_count) % self._SEED_RANGE
+        return None if self.seed is None else (self.seed + trial_count) % (MAX_SEED + 1)

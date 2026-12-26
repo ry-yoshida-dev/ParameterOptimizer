@@ -15,4 +15,5 @@ methods with optional dependencies are skipped when their extras are not install
 | [test_example.py](test_example.py) | Running the example |
 | [parameter/](parameter/README.md) | Tests of parameter definitions |
 | [search/](search/README.md) | Tests of search spaces and search methods |
+| [pruning/](pruning/README.md) | Tests of pruning methods |
 | [sample/](sample/README.md) | Target dataclass used by the tests |

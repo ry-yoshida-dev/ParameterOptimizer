@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from optuna.samplers import BaseSampler, CmaEsSampler
+from parameter_validator import ParameterValidator
 
 from ..method import SearchMethod, search_method_registry
 from ..space import SearchSpace
@@ -21,6 +22,13 @@ class CmaEsSearch(SearchMethod):
         Size of each generation; None follows Optuna.
     is_separable : bool
         Whether only the diagonal of the covariance is adapted, which scales to many parameters.
+
+    Raises
+    ------
+    TypeError
+        If a field has the wrong type.
+    ValueError
+        If ``startup_trial_count`` is negative or ``population_size`` is not positive.
     """
 
     required_modules: ClassVar[tuple[str, ...]] = ("cmaes",)
@@ -30,6 +38,17 @@ class CmaEsSearch(SearchMethod):
     startup_trial_count: int = 1
     population_size: int | None = None
     is_separable: bool = False
+
+    def __post_init__(self) -> None:
+        ParameterValidator.require_integers(
+            startup_trial_count=self.startup_trial_count,
+            population_size=self.population_size,
+        )
+        ParameterValidator.require_booleans(is_separable=self.is_separable)
+        if self.startup_trial_count < 0:
+            raise ValueError(f"startup_trial_count must not be negative. got {self.startup_trial_count}")
+        if self.population_size is not None and self.population_size < 1:
+            raise ValueError(f"population_size must be positive. got {self.population_size}")
 
     def validate(self, search_space: SearchSpace, objective_count: int) -> None:
         """

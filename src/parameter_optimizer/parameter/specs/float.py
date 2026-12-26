@@ -1,9 +1,9 @@
-import math
 from dataclasses import dataclass
 from typing import cast
 
 from optuna import Trial
 from optuna.distributions import BaseDistribution, FloatDistribution
+from parameter_validator import ParameterValidator
 
 from ..spec import ParameterSpec, parameter_spec_registry
 from ..value import ParameterValue
@@ -30,7 +30,7 @@ class FloatSpec(ParameterSpec):
     Raises
     ------
     TypeError
-        If a bound is not a float.
+        If a bound is not a float, the step is not a real number or ``is_log`` is not a boolean.
     ValueError
         If a bound is not finite, the range is empty, a logarithmic range does not start above zero or has a step, or
         the step is not positive and finite.
@@ -42,11 +42,12 @@ class FloatSpec(ParameterSpec):
     step: float | None = None
 
     def __post_init__(self) -> None:
+        # An int bound would be probed as an int, which a strictly built float field rejects.
         for bound in (cast(object, self.low), cast(object, self.high)):
             if not isinstance(bound, float):
                 raise TypeError(f"float bounds must be float. got {type(bound).__name__}: {bound}")
-            if not math.isfinite(bound):
-                raise ValueError(f"float bounds must be finite. got {bound}")
+        ParameterValidator.require_finite_numbers(low=self.low, high=self.high)
+        ParameterValidator.require_booleans(is_log=self.is_log)
         if self.low >= self.high:
             raise ValueError(f"float requires low < high. got low={self.low}, high={self.high}")
         if self.is_log and self.low <= 0.0:
@@ -54,8 +55,9 @@ class FloatSpec(ParameterSpec):
         if self.step is not None:
             if self.is_log:
                 raise ValueError("A logarithmic float cannot have a step.")
-            if not math.isfinite(self.step) or self.step <= 0.0:
-                raise ValueError(f"float step must be positive and finite. got {self.step}")
+            ParameterValidator.require_finite_numbers(step=self.step)
+            if self.step <= 0.0:
+                raise ValueError(f"float step must be positive. got {self.step}")
 
     @property
     def grid_values(self) -> list[ParameterValue] | None:

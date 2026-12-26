@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from optuna.samplers import BaseSampler, QMCSampler
+from parameter_validator import ParameterValidator
 
 from ...method import SearchMethod, search_method_registry
 from ...space import SearchSpace
@@ -20,6 +21,11 @@ class QuasiMonteCarloSearch(SearchMethod):
         Low-discrepancy sequence.
     is_scrambled : bool
         Whether the sequence is scrambled.
+
+    Raises
+    ------
+    TypeError
+        If a field has the wrong type.
     """
 
     required_modules: ClassVar[tuple[str, ...]] = ("scipy",)
@@ -27,6 +33,10 @@ class QuasiMonteCarloSearch(SearchMethod):
 
     sequence: QuasiMonteCarloSequence = QuasiMonteCarloSequence.SOBOL
     is_scrambled: bool = False
+
+    def __post_init__(self) -> None:
+        ParameterValidator.require_instances(QuasiMonteCarloSequence, sequence=self.sequence)
+        ParameterValidator.require_booleans(is_scrambled=self.is_scrambled)
 
     def build_sampler(self, search_space: SearchSpace, seed: int | None) -> BaseSampler:
         """

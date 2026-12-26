@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from optuna.samplers import BaseSampler, GPSampler
+from parameter_validator import ParameterValidator
 
 from ..method import SearchMethod, search_method_registry
 from ..space import SearchSpace
@@ -19,6 +20,13 @@ class GaussianProcessSearch(SearchMethod):
         Random trials before the process is used.
     is_deterministic_objective : bool
         Whether the objective returns the same value for the same parameters.
+
+    Raises
+    ------
+    TypeError
+        If a field has the wrong type.
+    ValueError
+        If ``startup_trial_count`` is negative.
     """
 
     required_modules: ClassVar[tuple[str, ...]] = ("scipy", "torch")
@@ -26,6 +34,12 @@ class GaussianProcessSearch(SearchMethod):
 
     startup_trial_count: int = 10
     is_deterministic_objective: bool = False
+
+    def __post_init__(self) -> None:
+        ParameterValidator.require_integers(startup_trial_count=self.startup_trial_count)
+        ParameterValidator.require_booleans(is_deterministic_objective=self.is_deterministic_objective)
+        if self.startup_trial_count < 0:
+            raise ValueError(f"startup_trial_count must not be negative. got {self.startup_trial_count}")
 
     def build_sampler(self, search_space: SearchSpace, seed: int | None) -> BaseSampler:
         """

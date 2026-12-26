@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from optuna.samplers import BaseSampler, TPESampler
+from parameter_validator import ParameterValidator
 
 from ..method import SearchMethod, search_method_registry
 from ..space import SearchSpace
@@ -24,6 +25,14 @@ class TpeSearch(SearchMethod):
         Whether parameters that appear together are modeled as a group; requires ``is_multivariate``.
     is_constant_liar : bool
         Whether running trials count as bad values, which keeps parallel workers apart.
+
+    Raises
+    ------
+    TypeError
+        If a field has the wrong type.
+    ValueError
+        If ``startup_trial_count`` is negative, ``candidate_count`` is not positive, or ``is_grouped`` is set
+        without ``is_multivariate``.
     """
 
     startup_trial_count: int = 10
@@ -31,6 +40,21 @@ class TpeSearch(SearchMethod):
     is_multivariate: bool | None = None
     is_grouped: bool = False
     is_constant_liar: bool = True
+
+    def __post_init__(self) -> None:
+        ParameterValidator.require_integers(
+            startup_trial_count=self.startup_trial_count,
+            candidate_count=self.candidate_count,
+        )
+        ParameterValidator.require_booleans(is_grouped=self.is_grouped, is_constant_liar=self.is_constant_liar)
+        if self.is_multivariate is not None:
+            ParameterValidator.require_booleans(is_multivariate=self.is_multivariate)
+        if self.startup_trial_count < 0:
+            raise ValueError(f"startup_trial_count must not be negative. got {self.startup_trial_count}")
+        if self.candidate_count < 1:
+            raise ValueError(f"candidate_count must be positive. got {self.candidate_count}")
+        if self.is_grouped and not self.is_multivariate:
+            raise ValueError("is_grouped requires is_multivariate.")
 
     def build_sampler(self, search_space: SearchSpace, seed: int | None) -> BaseSampler:
         """

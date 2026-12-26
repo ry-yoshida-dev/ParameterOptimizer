@@ -21,6 +21,7 @@ dependencies = [
     "omegaconf>=2.3",
     "optuna>=5.0",
     "dataclass-initializer>=0.2.0",
+    "parameter-validator>=0.1.0",
 ]
 
 [project.urls]
@@ -42,6 +43,7 @@ parameter_optimizer = ["py.typed"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "tests"]
+addopts = ["--import-mode=importlib"]
 
 [tool.mypy]
 strict = true
@@ -64,7 +66,7 @@ select = ["E", "F", "I"]
 
 [tool.uv]
 exclude-newer = "7 days"
-exclude-newer-package = {dataclass-initializer = false}
+exclude-newer-package = {dataclass-initializer = false, parameter-validator = false}
 
 [[tool.uv.index]]
 name = "ry-yoshida-dev"
@@ -72,3 +74,4 @@ url = "https://ry-yoshida-dev.github.io/python-index/simple/"
 
 [tool.uv.sources]
 dataclass-initializer = {index = "ry-yoshida-dev"}
+parameter-validator = {index = "ry-yoshida-dev"}
